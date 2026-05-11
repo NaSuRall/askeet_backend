@@ -11,6 +11,16 @@ pub struct Survey {
     pub color: Option<String>,
     pub category_id: Option<Uuid>,
 }
+#[derive(Serialize,Deserialize,Debug, sqlx::FromRow)]
+pub struct SurveyOption {
+    pub id: Option<Uuid>,
+    pub creator_id: Option<Uuid>,
+    pub title: Option<String>,
+    pub img: Option<String>,
+    pub up: Option<i32>,
+    pub color: Option<Uuid>,
+    pub category_id: Option<Uuid>
+}
 
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct CreateSurvey {

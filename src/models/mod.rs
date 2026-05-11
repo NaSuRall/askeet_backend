@@ -8,10 +8,8 @@ pub use claim::Claims;
 pub use user::AuthUser;
 pub use user::LoginRequest;
 pub use user::RegisterUser;
-pub use user::User;
 
 
 pub use survey::Survey;
 pub use survey::CreateSurvey;
-
-
+pub use survey::SurveyOption;
