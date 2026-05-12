@@ -7,6 +7,9 @@ pub mod category;
 pub fn create_router() -> Router<AppState> {
     Router::new()
         .nest("/api",
-            user::routes().merge(survey::routes()).merge(category::routes())
+            user::routes()
+                .merge(survey::routes())
+                .merge(category::routes())
+
         )
 }
