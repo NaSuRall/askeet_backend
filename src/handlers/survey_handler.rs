@@ -1,7 +1,7 @@
 use crate::config::AppState;
 use crate::models::SurveyOption;
 use crate::models::Survey;
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State};
 use serde_json::{Value, json};
 use uuid::Uuid;
 use crate::models::CreateSurvey;
@@ -58,10 +58,10 @@ pub async fn create_survey(State(state): State<AppState>, Json(body): Json<Creat
 
 #[debug_handler]
 pub async fn update_survey(
-    State(state): State<AppState>,
-    Path(survey_id): Path<Uuid>,
-    Json(body): Json<SurveyOption>,
-) -> Json<Value> {
+        State(state): State<AppState>,
+        Path(survey_id): Path<Uuid>,
+        Json(body): Json<SurveyOption>,
+    ) -> Json<Value> {
 
     let res = sqlx::query!(
         r#"UPDATE surveys SET
@@ -91,6 +91,32 @@ pub async fn update_survey(
         }))
     }
 
-
-
 }
+
+
+pub async fn delete_survey(
+        State(state): State<AppState>,
+        Path(survey_id): Path<Uuid>
+    ) -> Json<Value> {
+        let res = sqlx::query!(
+           r#"DELETE FROM surveys WHERE id = ?"#,
+            survey_id
+        ).execute(&state.db)
+        .await;
+
+        match res {
+            Ok(result) => {
+                Json(json!({
+                    "status": "success",
+                    "rows_affected": result.rows_affected(),
+                    "message": "survey deleted"
+                }))
+            },
+
+            Err(e) => Json(json!({
+                "status": "error",
+                "message": e.to_string()
+            }))
+        }
+
+    }
