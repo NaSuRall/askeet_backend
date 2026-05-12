@@ -1,7 +1,9 @@
 use dotenvy::dotenv;
 use sqlx::mysql::MySqlPoolOptions;
 use std::env;
-
+use std::net::SocketAddr;
+use std::sync::Arc;
+use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
 use crate::routes;
 
 #[derive(Clone)]
@@ -22,12 +24,6 @@ pub async fn main() {
         .await
         .expect("Impossible de se connecter à MySQL");
 
-    // Appliquer les migrations automatiquement
-    //sqlx::migrate!()
-    //  .run(&db)
-    //.await
-    //s.expect("Impossible d'appliquer les migrations");
-
     // Créer le state global
     let state = AppState { db };
 
@@ -36,13 +32,37 @@ pub async fn main() {
     let port = env::var("SERVER_PORT").unwrap();
     let server_addr = format!("{}:{}", address, port);
 
-    // Construire le routeur avec le state
-    let app = routes::create_router().with_state(state);
+    // Configuration du rate limiter : 5 req/s par IP, burst de 10
+    let governor_conf = Arc::new(
+        GovernorConfigBuilder::default()
+            .per_second(5)
+            .burst_size(10)
+            .finish()
+            .unwrap(),
+    );
 
-    // Lancer le serveur
+    // Tâche de fond : nettoyer périodiquement les IPs inactives
+    // (sinon la HashMap interne grossit indéfiniment)
+    let governor_limiter = governor_conf.limiter().clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            governor_limiter.retain_recent();
+        }
+    });
+
+    // Construire le routeur avec le state + le layer
+    let app = routes::create_router()
+        .with_state(state)
+        .layer(GovernorLayer { config: governor_conf });
+
+
     let listener = tokio::net::TcpListener::bind(&server_addr).await.unwrap();
-
     println!("Server running on {}", server_addr);
-
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .unwrap();
 }

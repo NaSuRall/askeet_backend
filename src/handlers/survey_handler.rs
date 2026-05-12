@@ -21,14 +21,13 @@ pub async fn liste_all_survey(State(state): State<AppState>) ->(StatusCode, Json
         Ok(surveys) => (
             StatusCode::OK,
             Json(json!({
-                "status": "success",
                 "data": surveys
             })),
         ),
         Err(e) => (
             StatusCode::NOT_FOUND,
             Json(json!({
-                "status": "error",
+
                 "message": e.to_string()
             })),
         )
@@ -56,8 +55,7 @@ pub async fn create_survey(State(state): State<AppState>, Json(body): Json<Creat
         Ok(_) =>(
              StatusCode::OK,
              Json(json!({
-             "meassage": "tata",
-                "status": "sucess"
+             "meassage": "Survey created",
             })),
          ),
         Err(e) =>(
@@ -93,16 +91,14 @@ pub async fn update_survey(
         Ok(result) => (
             StatusCode::OK,
             Json(json!({
-                "status": "success",
                 "rows_affected": result.rows_affected(),
-                "message": "survey updated"
+                "message": "Survey updated"
             }))
         ),
 
         Err(e) => (
             StatusCode::NOT_FOUND,
             Json(json!({
-                "status": "error",
                 "message": e.to_string()
             }))
         )
@@ -125,16 +121,14 @@ pub async fn delete_survey(
             Ok(result) => (
                 StatusCode::OK,
                 Json(json!({
-                    "status": "success",
                     "rows_affected": result.rows_affected(),
-                    "message": "survey deleted"
+                    "message": "Survey deleted"
                 }))
             ),
 
             Err(e) => (
                 StatusCode::OK,
                 Json(json!({
-                    "status": "error",
                     "message": e.to_string()
                 }))
             )
