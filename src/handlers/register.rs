@@ -4,11 +4,12 @@ use axum::{Json, extract::State};
 use bcrypt::{DEFAULT_COST, hash};
 use serde_json::{Value, json};
 use uuid::Uuid;
+use axum::http::StatusCode;
 
 pub async fn register(
     State(state): State<AppState>,
     Json(body): Json<RegisterUser>,
-) -> Json<Value> {
+) -> (StatusCode, Json<Value>) {
 
 
     let id = Uuid::new_v4();
@@ -30,10 +31,17 @@ pub async fn register(
 
 
     match result {
-        Ok(_) => Json(json!({
+        Ok(_) =>(
+            StatusCode::OK,
+            Json(json!({
             "message": "User registered successfully",
             "status": "success"
         })),
-        Err(e) => Json(json!({ "error": e.to_string() })),
+        ),
+        Err(e) =>(
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": e.to_string()
+        })),
+        )
     }
 }

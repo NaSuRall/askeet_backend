@@ -13,8 +13,8 @@ pub async fn me(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<UserResponse>, StatusCode> {
-    
-    
+
+
     let auth_header = headers
         .get("Authorization")
         .and_then(|v| v.to_str().ok())
@@ -24,7 +24,7 @@ pub async fn me(
         .strip_prefix("Bearer ")
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    
+
     let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET manquant");
     let token_data = decode::<Claims>(
         token,
@@ -62,5 +62,5 @@ pub async fn me(
     .await
     .map_err(|_| StatusCode::NOT_FOUND)?;
 
-    Ok(Json(user))  
+    Ok(Json(user))
 }

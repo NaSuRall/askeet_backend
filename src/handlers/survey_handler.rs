@@ -7,9 +7,10 @@ use uuid::Uuid;
 use crate::models::CreateSurvey;
 use axum::extract::Path;
 use axum::debug_handler;
+use axum::http::StatusCode;
 
 
-pub async fn liste_all_survey(State(state): State<AppState>) -> Json<Value> {
+pub async fn liste_all_survey(State(state): State<AppState>) ->(StatusCode, Json<Value>) {
     let surveys = sqlx::query_as::<_, Survey>(
         "SELECT id, creator_id, title, up, category_id FROM surveys"
     )
@@ -17,19 +18,24 @@ pub async fn liste_all_survey(State(state): State<AppState>) -> Json<Value> {
         .await;
 
     match surveys {
-        Ok(surveys) => Json(json!({
-            "status": "success",
-            "data": surveys
-        })),
-
-        Err(e) => Json(json!({
-            "status": "error",
-            "message": e.to_string()
-        })),
+        Ok(surveys) => (
+            StatusCode::OK,
+            Json(json!({
+                "status": "success",
+                "data": surveys
+            })),
+        ),
+        Err(e) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "status": "error",
+                "message": e.to_string()
+            })),
+        )
     }
 }
 
-pub async fn create_survey(State(state): State<AppState>, Json(body): Json<CreateSurvey>) -> Json<Value> {
+pub async fn create_survey(State(state): State<AppState>, Json(body): Json<CreateSurvey>) -> (StatusCode,Json<Value>) {
 
     let id = Uuid::new_v4();
 
@@ -47,11 +53,18 @@ pub async fn create_survey(State(state): State<AppState>, Json(body): Json<Creat
     println!("{:?}", id);
 
     match survey {
-         Ok(_) => Json(json!({
-            "meassage": "tata",
-            "status": "sucess"
-        })),
-        Err(e) => Json(json!({ "status": e.to_string() }))
+        Ok(_) =>(
+             StatusCode::OK,
+             Json(json!({
+             "meassage": "tata",
+                "status": "sucess"
+            })),
+         ),
+        Err(e) =>(
+             StatusCode::NOT_FOUND,
+             Json(json!({ "status": e.to_string()
+            }))
+        )
     }
 
 }
@@ -61,7 +74,7 @@ pub async fn update_survey(
         State(state): State<AppState>,
         Path(survey_id): Path<Uuid>,
         Json(body): Json<SurveyOption>,
-    ) -> Json<Value> {
+    ) -> (StatusCode, Json<Value>) {
 
     let res = sqlx::query!(
         r#"UPDATE surveys SET
@@ -77,18 +90,22 @@ pub async fn update_survey(
         .await;
 
     match res {
-        Ok(result) => {
+        Ok(result) => (
+            StatusCode::OK,
             Json(json!({
                 "status": "success",
                 "rows_affected": result.rows_affected(),
                 "message": "survey updated"
             }))
-        },
+        ),
 
-        Err(e) => Json(json!({
-            "status": "error",
-            "message": e.to_string()
-        }))
+        Err(e) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "status": "error",
+                "message": e.to_string()
+            }))
+        )
     }
 
 }
@@ -97,7 +114,7 @@ pub async fn update_survey(
 pub async fn delete_survey(
         State(state): State<AppState>,
         Path(survey_id): Path<Uuid>
-    ) -> Json<Value> {
+    ) -> (StatusCode, Json<Value>) {
         let res = sqlx::query!(
            r#"DELETE FROM surveys WHERE id = ?"#,
             survey_id
@@ -105,18 +122,22 @@ pub async fn delete_survey(
         .await;
 
         match res {
-            Ok(result) => {
+            Ok(result) => (
+                StatusCode::OK,
                 Json(json!({
                     "status": "success",
                     "rows_affected": result.rows_affected(),
                     "message": "survey deleted"
                 }))
-            },
+            ),
 
-            Err(e) => Json(json!({
-                "status": "error",
-                "message": e.to_string()
-            }))
+            Err(e) => (
+                StatusCode::OK,
+                Json(json!({
+                    "status": "error",
+                    "message": e.to_string()
+                }))
+            )
         }
 
     }
