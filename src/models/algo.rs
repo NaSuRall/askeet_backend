@@ -10,6 +10,6 @@ pub struct AlgoRequest {
 
 #[derive(Serialize,Deserialize, Debug)]
 pub struct AlgoResponse {
-    score: f64,
-    label: String,
+    poll_ids: Vec<Uuid>,
+    version: String,
 }
