@@ -4,7 +4,7 @@ pub mod survey;
 pub mod user;
 pub mod category;
 pub mod answers;
-
+pub mod algo;
 
 pub use claim::Claims;
 pub use user::AuthUser;
@@ -16,3 +16,7 @@ pub use answers::AnswerOption;
 pub use survey::Survey;
 pub use survey::CreateSurvey;
 pub use survey::SurveyOption;
+
+
+pub use algo::AlgoRequest;
+pub use algo::AlgoResponse;

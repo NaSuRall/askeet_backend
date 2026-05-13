@@ -22,3 +22,4 @@ tokio = { version = "1.50.0", features = ["full"] }
 uuid = { version = "1.22.0", features = ["v4", "serde"] }
 jsonwebtoken = { version = "10", features = ["rust_crypto"] }
 bcrypt = "0.18.0"
+reqwest = { version = "0.12", features = ["json"] }

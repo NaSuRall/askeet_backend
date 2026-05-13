@@ -1,4 +1,5 @@
 use dotenvy::dotenv;
+use reqwest::Client;
 use sqlx::mysql::MySqlPoolOptions;
 use std::env;
 use std::net::SocketAddr;
@@ -9,6 +10,7 @@ use crate::routes;
 #[derive(Clone)]
 pub struct AppState {
     pub db: sqlx::Pool<sqlx::MySql>,
+    pub http_client: Client,
 }
 
 #[tokio::main]
@@ -24,8 +26,11 @@ pub async fn main() {
         .await
         .expect("Impossible de se connecter à MySQL");
 
+    let http_client = Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build().expect("stop it");
     // Créer le state global
-    let state = AppState { db };
+    let state = AppState { db, http_client };
 
     // Charger les variables serveur
     let address = env::var("SERVER_ADDRESS").unwrap();
