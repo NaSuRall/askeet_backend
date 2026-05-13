@@ -3,13 +3,13 @@ use uuid::Uuid;
 
 #[derive(Serialize, Deserialize)]
 pub struct AlgoRequest {
-    user_id: Uuid,
-    limit: i32,
-    seen_ids: Vec<String>
+    pub user_id: String,
+    pub limit: i32,
+    pub seen_ids: Vec<String>
 }
 
 #[derive(Serialize,Deserialize, Debug)]
 pub struct AlgoResponse {
-    poll_ids: Vec<Uuid>,
-    version: String,
+    pub poll_ids: Vec<Uuid>,
+    pub version: String,
 }

@@ -1,37 +1,62 @@
 use crate::config::AppState;
+use crate::handlers::algo_handlers::call_algo_service;
+use crate::handlers::algo_handlers::post_algo;
+use crate::models::AlgoRequest;
+use crate::models::Claims;
 use crate::models::SurveyOption;
-use crate::models::Survey;
+use axum::http::HeaderMap;
 use axum::{Json, extract::State};
+use jsonwebtoken::Algorithm;
+use jsonwebtoken::DecodingKey;
+use jsonwebtoken::Validation;
 use serde_json::{Value, json};
+use jsonwebtoken::decode;
 use uuid::Uuid;
 use crate::models::CreateSurvey;
 use axum::extract::Path;
 use axum::debug_handler;
 use axum::http::StatusCode;
 
+pub async fn liste_survey(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<(StatusCode, Json<Value>), StatusCode> {
+    let auth_header = headers
+        .get("Authorization")
+        .and_then(|v| v.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
 
-pub async fn liste_all_survey(State(state): State<AppState>) ->(StatusCode, Json<Value>) {
-    let surveys = sqlx::query_as::<_, Survey>(
-        "SELECT id, creator_id, title, up, category_id FROM surveys"
+    let token = auth_header
+        .strip_prefix("Bearer ")
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET manquant");
+
+    let token_data = decode::<Claims>(
+        token,
+        &DecodingKey::from_secret(secret.as_bytes()),
+        &Validation::new(Algorithm::HS256),
     )
-        .fetch_all(&state.db)
-        .await;
+    .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
-    match surveys {
-        Ok(surveys) => (
-            StatusCode::OK,
-            Json(json!({
-                "data": surveys
-            })),
-        ),
-        Err(e) => (
-            StatusCode::NOT_FOUND,
-            Json(json!({
+    let user_id = token_data.claims.sub;
 
-                "message": e.to_string()
-            })),
-        )
-    }
+    let payload = AlgoRequest {
+        user_id,
+        limit: 20,
+        seen_ids: vec![],
+    };
+
+    let algo_response = call_algo_service(&state, &payload)
+        .await
+        .map_err(|(status, _)| status)?;
+
+    Ok((
+        StatusCode::OK,
+        Json(json!({
+            "data": algo_response
+        })),
+    ))
 }
 
 pub async fn create_survey(State(state): State<AppState>, Json(body): Json<CreateSurvey>) -> (StatusCode,Json<Value>) {

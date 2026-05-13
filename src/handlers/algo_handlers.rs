@@ -6,15 +6,15 @@ use crate::config::AppState;
 use crate::models::AlgoRequest;
 use crate::models::AlgoResponse;
 
-#[debug_handler]
-pub async fn post_algo(
-    State(state): State<AppState>,
-    Json(body): Json<AlgoRequest>,
-) -> Result<Json<AlgoResponse>, (StatusCode, String)> {
-    let result = state
+
+pub async fn call_algo_service(
+    state: &AppState,
+    body: &AlgoRequest,
+) -> Result<AlgoResponse, (StatusCode, String)> {
+    state
         .http_client
         .post("http://127.0.0.1:8000/v1/feed")
-        .json(&body)
+        .json(body)
         .send()
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, e.to_string()))?
@@ -22,7 +22,15 @@ pub async fn post_algo(
         .map_err(|e| (StatusCode::BAD_GATEWAY, e.to_string()))?
         .json::<AlgoResponse>()
         .await
-        .map_err(|e| (StatusCode::BAD_GATEWAY, e.to_string()))?;
+        .map_err(|e| (StatusCode::BAD_GATEWAY, e.to_string()))
+}
 
+// Le handler devient un simple wrapper
+#[debug_handler]
+pub async fn post_algo(
+    State(state): State<AppState>,
+    Json(body): Json<AlgoRequest>,
+) -> Result<Json<AlgoResponse>, (StatusCode, String)> {
+    let result = call_algo_service(&state, &body).await?;
     Ok(Json(result))
 }
