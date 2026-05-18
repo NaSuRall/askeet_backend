@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "UPDATE surveys SET\n            title = COALESCE(?, title),\n            img = COALESCE(?, img)\n            WHERE id = ?\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "502abb26e2d9fe5b0dad26d4c6cf8b839e9c8bb54611ed56ce8e1ad302215fa3"
+}

@@ -3,6 +3,13 @@
 FROM rustlang/rust:nightly-slim AS builder
 
 WORKDIR /app
+
+# reqwest -> native-tls -> openssl-sys needs these at build time
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config \
+    libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY . .
 ENV SQLX_OFFLINE=true
 
