@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+use chrono::prelude::*;
 
 #[derive(Serialize,sqlx::FromRow)]
 pub struct Survey {
@@ -10,6 +11,8 @@ pub struct Survey {
     pub up: Option<i32>,
     pub color: Option<String>,
     pub category_id: Option<Uuid>,
+    pub created_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub down: Option<i32>
 }
 #[derive(Serialize,Deserialize,Debug, sqlx::FromRow)]
 pub struct SurveyOption {

@@ -16,6 +16,7 @@ use crate::models::CreateSurvey;
 use axum::extract::Path;
 use axum::debug_handler;
 use axum::http::StatusCode;
+use crate::models::Survey;
 
 pub async fn liste_survey(
     State(state): State<AppState>,
@@ -51,10 +52,26 @@ pub async fn liste_survey(
         .await
         .map_err(|(status, _)| status)?;
 
+    let survey_id = &algo_response.poll_ids;
+    println!("{:?}", survey_id);
+
+    let mut surveys = Vec::new();
+
+    for id in survey_id {
+        match sqlx::query_as::<_, Survey>("SELECT * FROM surveys WHERE id = ?")
+            .bind(id.as_bytes().as_slice())
+            .fetch_optional(&state.db)
+            .await
+        {
+            Ok(Some(survey)) => surveys.push(survey),
+            Ok(None) => eprintln!("Survey introuvable : {}", id),
+            Err(e) => eprintln!("Erreur DB pour {} : {:?}", id, e),
+        }
+    }
     Ok((
         StatusCode::OK,
         Json(json!({
-            "data": algo_response
+            "surveys": surveys
         })),
     ))
 }
