@@ -26,41 +26,48 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/askeet-api:latest
 
-      - name: Diagnose VPS_SSH_KEY secret
-        env:
-          K: ${{ secrets.VPS_SSH_KEY }}
-          H: ${{ secrets.VPS_HOST }}
-          U: ${{ secrets.VPS_USER }}
-          P: ${{ secrets.VPS_PORT }}
-        run: |
-          echo "VPS_HOST set: $([ -n "$H" ] && echo yes || echo NO-EMPTY)"
-          echo "VPS_USER set: $([ -n "$U" ] && echo yes || echo NO-EMPTY) (value: $U)"
-          echo "VPS_PORT set: $([ -n "$P" ] && echo yes || echo NO-EMPTY) (value: $P)"
-          echo "VPS_SSH_KEY byte length: $(printf %s "$K" | wc -c)"
-          echo "VPS_SSH_KEY sha256: $(printf %s "$K" | sha256sum | cut -d' ' -f1)"
-          echo "VPS_SSH_KEY first line: $(printf %s "$K" | head -1)"
-          echo "VPS_SSH_KEY last line:  $(printf %s "$K" | tail -1)"
-          echo "expected sha256 (no trailing NL):   b634d633c500260f2e88e301b48e120b0a74a071f522e970b6ffd56848afc57e"
-          echo "expected sha256 (with trailing NL): 16e704e68d9129559730de9a63e3d9fcb7812fe5e1d07b105fcef721547e8e54"
-
       - name: Deploy on VPS via SSH
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT }}
-          debug: true
-          script_stop: true
-          command_timeout: 5m
-          script: |
-            docker pull ${{ secrets.DOCKER_USERNAME }}/askeet-api:latest
-            docker stop askeet-api || true
-            docker rm askeet-api || true
-            docker run -d \
-              --name askeet-api \
-              --restart always \
-              -p 3000:3000 \
-              --env-file /var/www/api/.env \
-              ${{ secrets.DOCKER_USERNAME }}/askeet-api:latest
-            echo "Déploiement Docker terminé !"
+        env:
+          KEY_B64: ${{ secrets.VPS_SSH_KEY_B64 }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          IMAGE: ${{ secrets.DOCKER_USERNAME }}/askeet-api:latest
+        run: |
+          set -euo pipefail
+
+          if [ -z "${KEY_B64:-}" ]; then
+            echo "::error::Secret VPS_SSH_KEY_B64 is empty. Set it (Settings > Secrets and variables > Actions) to the single-line base64 of the private key."
+            exit 1
+          fi
+
+          install -d -m 700 ~/.ssh
+          echo "$KEY_B64" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          # Validate the decoded key before using it (clear error if mangled)
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "::error::Decoded key is not a valid private key. Re-create VPS_SSH_KEY_B64 from: base64 -w0 <keyfile>"
+            exit 1
+          fi
+
+          PORT="${VPS_PORT:-22}"
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $PORT \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15"
+
+          $SSH "${VPS_USER}@${VPS_HOST}" IMAGE="$IMAGE" bash -s <<'EOSSH'
+          set -e
+          docker pull "$IMAGE"
+          docker stop askeet-api || true
+          docker rm askeet-api || true
+          docker run -d \
+            --name askeet-api \
+            --restart always \
+            -p 3000:3000 \
+            --env-file /var/www/api/.env \
+            "$IMAGE"
+          echo "Deploiement Docker termine ! ($(docker inspect askeet-api --format '{{.State.Status}}'))"
+          EOSSH
+
+          rm -f ~/.ssh/deploy_key
