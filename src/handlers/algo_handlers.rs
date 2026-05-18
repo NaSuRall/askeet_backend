@@ -11,9 +11,10 @@ pub async fn call_algo_service(
     state: &AppState,
     body: &AlgoRequest,
 ) -> Result<AlgoResponse, (StatusCode, String)> {
+    let url = format!("{}/v1/feed", state.algo_base_url);
     state
         .http_client
-        .post("http://127.0.0.1:8000/v1/feed")
+        .post(&url)
         .json(body)
         .send()
         .await

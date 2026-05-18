@@ -58,12 +58,14 @@ jobs:
 
           $SSH "${VPS_USER}@${VPS_HOST}" IMAGE="$IMAGE" bash -s <<'EOSSH'
           set -e
+          docker network create askeet-net 2>/dev/null || true
           docker pull "$IMAGE"
           docker stop askeet-api || true
           docker rm askeet-api || true
           docker run -d \
             --name askeet-api \
             --restart always \
+            --network askeet-net \
             -p 3000:3000 \
             --env-file /var/www/api/.env \
             "$IMAGE"

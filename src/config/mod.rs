@@ -11,6 +11,7 @@ use crate::routes;
 pub struct AppState {
     pub db: sqlx::Pool<sqlx::MySql>,
     pub http_client: Client,
+    pub algo_base_url: String,
 }
 
 #[tokio::main]
@@ -29,8 +30,15 @@ pub async fn main() {
     let http_client = Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build().expect("stop it");
+
+    // URL de base du service algo (Python). Configurable via env :
+    // en prod (réseau Docker askeet-net) -> http://algo-askeet:8000
+    // défaut local -> http://127.0.0.1:8000
+    let algo_base_url = env::var("ALGO_BASE_URL")
+        .unwrap_or_else(|_| "http://127.0.0.1:8000".to_string());
+
     // Créer le state global
-    let state = AppState { db, http_client };
+    let state = AppState { db, http_client, algo_base_url };
 
     // Charger les variables serveur
     let address = env::var("SERVER_ADDRESS").unwrap();
