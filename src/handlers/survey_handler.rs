@@ -16,30 +16,14 @@ use crate::models::CreateSurvey;
 use axum::extract::Path;
 use axum::debug_handler;
 use axum::http::StatusCode;
-
+use crate::models::Survey;
+use crate::header::header_user;
 pub async fn liste_survey(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<(StatusCode, Json<Value>), StatusCode> {
-    let auth_header = headers
-        .get("Authorization")
-        .and_then(|v| v.to_str().ok())
-        .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    let token = auth_header
-        .strip_prefix("Bearer ")
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-
-    let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET manquant");
-
-    let token_data = decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::new(Algorithm::HS256),
-    )
-    .map_err(|_| StatusCode::UNAUTHORIZED)?;
-
-    let user_id = token_data.claims.sub;
+    let user_id = header_user(headers);
 
     let payload = AlgoRequest {
         user_id,
@@ -51,10 +35,26 @@ pub async fn liste_survey(
         .await
         .map_err(|(status, _)| status)?;
 
+    let survey_id = &algo_response.poll_ids;
+    println!("{:?}", survey_id);
+
+    let mut surveys = Vec::new();
+
+    for id in survey_id {
+        match sqlx::query_as::<_, Survey>("SELECT * FROM surveys WHERE id = ?")
+            .bind(id.as_bytes().as_slice())
+            .fetch_optional(&state.db)
+            .await
+        {
+            Ok(Some(survey)) => surveys.push(survey),
+            Ok(None) => eprintln!("Survey introuvable : {}", id),
+            Err(e) => eprintln!("Erreur DB pour {} : {:?}", id, e),
+        }
+    }
     Ok((
         StatusCode::OK,
         Json(json!({
-            "data": algo_response
+            "surveys": surveys
         })),
     ))
 }
