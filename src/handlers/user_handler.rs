@@ -6,6 +6,7 @@ use crate::models::claim::Claims;
 use chrono::NaiveDateTime;
 use serde_json::{json, Value};
 use uuid::Uuid;
+use crate::header::header_user;
 use crate::models::SurveyOption;
 use crate::models::user::UpdateUserDto;
 
@@ -14,30 +15,7 @@ pub async fn me(
     headers: HeaderMap,
 ) -> Result<Json<UserResponse>, StatusCode> {
 
-
-    let auth_header = headers
-        .get("Authorization")
-        .and_then(|v| v.to_str().ok())
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-
-    let token = auth_header
-        .strip_prefix("Bearer ")
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-
-
-    let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET manquant");
-    let token_data = decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::new(Algorithm::HS256),
-    )
-    .map_err(|_| StatusCode::UNAUTHORIZED)?;
-
-    let user_id = token_data.claims.sub;
-    println!("User ID extrait du token : {}", user_id);
-    // 4. Charger le user depuis la DB
-    println!("TA MERE 4");
-    println!("user_id = {}", user_id);
+    let user_id = header_user(headers);
 
     let user = sqlx::query_as!(
     UserResponse,
@@ -66,7 +44,10 @@ pub async fn me(
 }
 
 #[debug_handler]
-pub async fn update_user(State(state): State<AppState>, Path(user_id): Path<Uuid>, Json(body): Json<UpdateUserDto>,) -> (StatusCode, Json<Value>) {
+pub async fn update_user(State(state): State<AppState>,headers:HeaderMap , Json(body): Json<UpdateUserDto>,) -> (StatusCode, Json<Value>) {
+    let user_id_str = header_user(headers);
+    let user_id = Uuid::parse_str(&user_id_str)
+        .unwrap();
     let res = sqlx::query!(
         r#"UPDATE users SET pseudo =COALESCE(?, pseudo), bio = COALESCE(?, bio) WHERE id=?"#,
         body.pseudo,
