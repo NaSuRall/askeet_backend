@@ -2,6 +2,7 @@ use crate::config::AppState;
 use crate::handlers::algo_handlers::call_algo_service;
 use crate::handlers::algo_handlers::post_algo;
 use crate::models::AlgoRequest;
+use crate::models::Answer;
 use crate::models::Claims;
 use crate::models::SurveyOption;
 use axum::http::HeaderMap;
@@ -36,21 +37,61 @@ pub async fn liste_survey(
         .map_err(|(status, _)| status)?;
 
     let survey_id = &algo_response.poll_ids;
-    println!("{:?}", survey_id);
 
     let mut surveys = Vec::new();
 
+
     for id in survey_id {
-        match sqlx::query_as::<_, Survey>("SELECT * FROM surveys WHERE id = ?")
+            // 1. Récupérer le survey
+            let survey = match sqlx::query_as::<_, Survey>("SELECT * FROM surveys WHERE id = ?")
+                .bind(id.as_bytes().as_slice())
+                .fetch_optional(&state.db)
+                .await
+            {
+                Ok(Some(s)) => s,
+                Ok(None) => {
+                    eprintln!("Survey introuvable : {}", id);
+                    continue;
+                }
+                Err(e) => {
+                    eprintln!("Erreur DB pour survey {} : {:?}", id, e);
+                    continue;
+                }
+            };
+
+            // 2. Récupérer les réponses associées
+            let answers_id: Vec<Uuid> = match sqlx::query_scalar(
+                "SELECT answer_id FROM survey_answer WHERE survey_id = ?",
+            )
             .bind(id.as_bytes().as_slice())
-            .fetch_optional(&state.db)
+            .fetch_all(&state.db)
             .await
-        {
-            Ok(Some(survey)) => surveys.push(survey),
-            Ok(None) => eprintln!("Survey introuvable : {}", id),
-            Err(e) => eprintln!("Erreur DB pour {} : {:?}", id, e),
+            {
+                Ok(a) => a,
+                Err(e) => {
+                    eprintln!("Erreur DB pour answers de {} : {:?}", id, e);
+                    Vec::new()
+                }
+            };
+            let mut answers: Vec<Answer> = Vec::new();
+            for aid in &answers_id {
+                match sqlx::query_as::<_, Answer>("SELECT * FROM answers WHERE id = ?")
+                    .bind(aid.as_bytes().as_slice())
+                    .fetch_optional(&state.db)
+                    .await
+                {
+                    Ok(Some(a)) => answers.push(a),
+                    Ok(None) => eprintln!("Answer introuvable : {}", aid),
+                    Err(e) => eprintln!("Erreur DB pour answer {} : {:?}", aid, e),
+                }
+            }
+
+
+            surveys.push(json!({
+                "survey": survey,
+                "answers": answers,
+            }));
         }
-    }
     Ok((
         StatusCode::OK,
         Json(json!({

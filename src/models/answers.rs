@@ -5,7 +5,7 @@ use uuid::Uuid;
 pub struct Answer {
     pub id: Uuid,
     pub text: String,
-    pub img: String
+    pub img: Option<String>
 }
 
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
