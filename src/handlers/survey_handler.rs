@@ -1,17 +1,11 @@
 use crate::config::AppState;
 use crate::handlers::algo_handlers::call_algo_service;
-use crate::handlers::algo_handlers::post_algo;
 use crate::models::AlgoRequest;
 use crate::models::Answer;
-use crate::models::Claims;
 use crate::models::SurveyOption;
 use axum::http::HeaderMap;
 use axum::{Json, extract::State};
-use jsonwebtoken::Algorithm;
-use jsonwebtoken::DecodingKey;
-use jsonwebtoken::Validation;
 use serde_json::{Value, json};
-use jsonwebtoken::decode;
 use uuid::Uuid;
 use crate::models::CreateSurvey;
 use axum::extract::Path;
@@ -19,13 +13,11 @@ use axum::debug_handler;
 use axum::http::StatusCode;
 use crate::models::Survey;
 use crate::header::header_user;
-pub async fn liste_survey(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> Result<(StatusCode, Json<Value>), StatusCode> {
+
+
+pub async fn liste_survey(State(state): State<AppState>,headers: HeaderMap,) -> Result<(StatusCode, Json<Value>), StatusCode> {
 
     let user_id = header_user(headers);
-
     let payload = AlgoRequest {
         user_id,
         limit: 20,
@@ -37,12 +29,11 @@ pub async fn liste_survey(
         .map_err(|(status, _)| status)?;
 
     let survey_id = &algo_response.poll_ids;
-
     let mut surveys = Vec::new();
 
-
     for id in survey_id {
-            // 1. Récupérer le survey
+
+            // Récuperer les surveys
             let survey = match sqlx::query_as::<_, Survey>("SELECT * FROM surveys WHERE id = ?")
                 .bind(id.as_bytes().as_slice())
                 .fetch_optional(&state.db)
@@ -59,7 +50,7 @@ pub async fn liste_survey(
                 }
             };
 
-            // 2. Récupérer les réponses associées
+            // récuperer les answer_id de la table pivot // query_scalar sert a recuperer un seul element de la column
             let answers_id: Vec<Uuid> = match sqlx::query_scalar(
                 "SELECT answer_id FROM survey_answer WHERE survey_id = ?",
             )
@@ -73,6 +64,8 @@ pub async fn liste_survey(
                     Vec::new()
                 }
             };
+
+            // on recupere les answer grace a l'id de la table pivot recuperer au dessus
             let mut answers: Vec<Answer> = Vec::new();
             for aid in &answers_id {
                 match sqlx::query_as::<_, Answer>("SELECT * FROM answers WHERE id = ?")
@@ -86,12 +79,14 @@ pub async fn liste_survey(
                 }
             }
 
-
+            // envoie du json avec les surveys et leurs answers
             surveys.push(json!({
                 "survey": survey,
                 "answers": answers,
             }));
         }
+
+        // on return le json
     Ok((
         StatusCode::OK,
         Json(json!({
@@ -114,8 +109,6 @@ pub async fn create_survey(State(state): State<AppState>, Json(body): Json<Creat
         .bind(body.category_id)
         .execute(&state.db)
         .await;
-
-    println!("{:?}", id);
 
     match survey {
         Ok(_) =>(
