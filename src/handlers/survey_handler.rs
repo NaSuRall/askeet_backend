@@ -17,30 +17,13 @@ use axum::extract::Path;
 use axum::debug_handler;
 use axum::http::StatusCode;
 use crate::models::Survey;
-
+use crate::header::header_user;
 pub async fn liste_survey(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<(StatusCode, Json<Value>), StatusCode> {
-    let auth_header = headers
-        .get("Authorization")
-        .and_then(|v| v.to_str().ok())
-        .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    let token = auth_header
-        .strip_prefix("Bearer ")
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-
-    let secret = std::env::var("JWT_SECRET").expect("JWT_SECRET manquant");
-
-    let token_data = decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::new(Algorithm::HS256),
-    )
-    .map_err(|_| StatusCode::UNAUTHORIZED)?;
-
-    let user_id = token_data.claims.sub;
+    let user_id = header_user(headers);
 
     let payload = AlgoRequest {
         user_id,
