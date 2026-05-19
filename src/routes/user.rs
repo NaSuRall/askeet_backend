@@ -1,6 +1,6 @@
 use crate::{config::AppState};
 use axum::{Router, routing::get};
-use axum::routing::post;
+use axum::routing::{patch, post};
 use crate::handlers::register;
 use crate::handlers::login;
 use crate::handlers::user_handler;
@@ -12,6 +12,7 @@ pub fn routes() -> Router<AppState> {
         .route("/register", post(register::register))
         .route("/login", post(login::login))
         .route("/me", get(user_handler::me))
+        .route("/me/{id}", patch(user_handler::update_user))
 }
 
 // Utilisation du Model User avec le <User>

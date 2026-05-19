@@ -57,3 +57,9 @@ pub struct UserResponse {
     pub subscription: Option<bool>,
     pub created_at: Option<NaiveDateTime>,
 }
+
+#[derive(Deserialize)]
+pub struct UpdateUserDto {
+    pub pseudo: Option<String>,
+    pub bio: Option<String>,
+}
