@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "UPDATE users SET pseudo =COALESCE(?, pseudo), bio = COALESCE(?, bio) WHERE id=?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "068b6b8572dfaafe5b6441b233a0b162fd2b50226efab87aec701d07992309b5"
+}
