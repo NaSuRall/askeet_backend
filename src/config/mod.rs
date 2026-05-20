@@ -5,6 +5,7 @@ use std::env;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
+use tower_governor::key_extractor::SmartIpKeyExtractor;
 use crate::routes;
 
 #[derive(Clone)]
@@ -48,8 +49,9 @@ pub async fn main() {
     // Configuration du rate limiter : 5 req/s par IP, burst de 10
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
-            .per_second(5)
+            .per_millisecond(200)
             .burst_size(10)
+            .key_extractor(SmartIpKeyExtractor)
             .finish()
             .unwrap(),
     );
