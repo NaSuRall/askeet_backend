@@ -1,4 +1,4 @@
-use chrono::{NaiveDate, NaiveDateTime};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize, FromRow)]
 pub struct User {
-    pub id: String,
+    pub id: Uuid,
     pub last_name: String,
     pub first_name: String,
     pub pseudo: String,
@@ -16,7 +16,7 @@ pub struct User {
     pub phone: Option<String>,
     pub pp: Option<String>,
     pub subscription: bool,
-    pub created_at: NaiveDateTime,
+    pub created_at: DateTime<Utc>,
 }
 
 #[derive(Deserialize)]
@@ -43,7 +43,7 @@ pub struct AuthUser {
     pub password: String,
 }
 
-// model pour route /me 
+// model pour route /me
 #[derive(Debug, Serialize, Deserialize, FromRow)]
 pub struct UserResponse {
     pub id: Uuid,
@@ -62,4 +62,11 @@ pub struct UserResponse {
 pub struct UpdateUserDto {
     pub pseudo: Option<String>,
     pub bio: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, FromRow)]
+pub struct Author {
+    id: Uuid,
+    pseudo: String,
+    pp: Option<String>,
 }

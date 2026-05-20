@@ -2,6 +2,7 @@ use crate::config::AppState;
 use crate::handlers::algo_handlers::call_algo_service;
 use crate::models::AlgoRequest;
 use crate::models::Answer;
+use crate::models::Author;
 use crate::models::SurveyOption;
 use axum::http::HeaderMap;
 use axum::{Json, extract::State};
@@ -28,10 +29,11 @@ pub async fn liste_survey(State(state): State<AppState>,headers: HeaderMap,) -> 
         .await
         .map_err(|(status, _)| status)?;
 
-    let survey_id = &algo_response.poll_ids;
+    // let survey_id = &algo_response.poll_ids;
+
     let mut surveys = Vec::new();
 
-    for id in survey_id {
+    for id in &algo_response.poll_ids {
 
             // Récuperer les surveys
             let survey = match sqlx::query_as::<_, Survey>("SELECT * FROM surveys WHERE id = ?")
@@ -41,11 +43,28 @@ pub async fn liste_survey(State(state): State<AppState>,headers: HeaderMap,) -> 
             {
                 Ok(Some(s)) => s,
                 Ok(None) => {
-                    eprintln!("Survey introuvable : {}", id);
+                    println!("Survey introuvable : {}", id);
                     continue;
                 }
                 Err(e) => {
-                    eprintln!("Erreur DB pour survey {} : {:?}", id, e);
+                    println!("Erreur DB pour survey {} : {:?}", id, e);
+                    continue;
+                }
+            };
+
+            // recuperer l'author du sondage c'est info de pp pseudo id
+            let author = match sqlx::query_as::<_, Author>("SELECT id, pseudo, pp FROM users WHERE id = ?")
+                .bind(survey.creator_id.as_bytes().as_slice())
+                .fetch_optional(&state.db)
+                .await
+            {
+                Ok(Some(a)) => a,
+                Ok(None) => {
+                    println!("Auteur introuvable pour survey {}", id);
+                    continue;
+                }
+                Err(e) => {
+                    println!("Erreur DB pour users de {} : {:?}", id, e);
                     continue;
                 }
             };
@@ -60,7 +79,7 @@ pub async fn liste_survey(State(state): State<AppState>,headers: HeaderMap,) -> 
             {
                 Ok(a) => a,
                 Err(e) => {
-                    eprintln!("Erreur DB pour answers de {} : {:?}", id, e);
+                    println!("Erreur DB pour answers de {} : {:?}", id, e);
                     Vec::new()
                 }
             };
@@ -83,6 +102,7 @@ pub async fn liste_survey(State(state): State<AppState>,headers: HeaderMap,) -> 
             surveys.push(json!({
                 "survey": survey,
                 "answers": answers,
+                "creator": author
             }));
         }
 

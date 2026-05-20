@@ -10,6 +10,7 @@ pub use claim::Claims;
 pub use user::AuthUser;
 pub use user::LoginRequest;
 pub use user::RegisterUser;
+pub use user::Author;
 pub use answers::Answer;
 pub use answers::AnswerOption;
 
