@@ -115,6 +115,7 @@ pub async fn create_survey(State(state): State<AppState>, Json(body): Json<Creat
              StatusCode::OK,
              Json(json!({
              "meassage": "Survey created",
+             "survey_id": id.to_string()
             })),
          ),
         Err(e) =>(
