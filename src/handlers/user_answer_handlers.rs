@@ -11,8 +11,17 @@ pub async fn create_answer_user(
       Json(body): Json<SurveyAnswerUser>
 ) -> ( StatusCode, Json<Value>) {
 
-    let user_id_str = header_user(headers);
-    let user_id = Uuid::parse_str(&user_id_str).unwrap();
+    let user_id_str = match header_user(headers) {
+        Ok(uid) => uid,
+        Err(status) => return (status, Json(json!({ "message": "Non autorisé" }))),
+    };
+    let user_id = match Uuid::parse_str(&user_id_str) {
+        Ok(uid) => uid,
+        Err(_) => return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "message": "Token invalide" })),
+        ),
+    };
 
     let user_answer_id = Uuid::new_v4();
     let res = sqlx::query("INSERT INTO user_answer (id, survey_answer_id, user_id, survey_id ) VALUES ( ?, ?, ?, ?)")

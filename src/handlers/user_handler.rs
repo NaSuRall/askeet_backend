@@ -19,7 +19,7 @@ pub async fn me(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<UserResponse>, StatusCode> {
-    let user_id = header_user(headers);
+    let user_id = header_user(headers)?;
 
     let user = sqlx::query_as!(
         UserResponse,
@@ -53,8 +53,17 @@ pub async fn update_user(
     headers: HeaderMap,
     Json(body): Json<UpdateUserDto>,
 ) -> (StatusCode, Json<Value>) {
-    let user_id_str = header_user(headers);
-    let user_id = Uuid::parse_str(&user_id_str).unwrap();
+    let user_id_str = match header_user(headers) {
+        Ok(uid) => uid,
+        Err(status) => return (status, Json(json!({ "message": "Non autorisé" }))),
+    };
+    let user_id = match Uuid::parse_str(&user_id_str) {
+        Ok(uid) => uid,
+        Err(_) => return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "message": "Token invalide" })),
+        ),
+    };
     let res = sqlx::query!(
         r#"UPDATE users SET pseudo =COALESCE(?, pseudo), bio = COALESCE(?, bio) WHERE id=?"#,
         body.pseudo,
@@ -94,8 +103,17 @@ pub async fn get_user_survey(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> (StatusCode, Json<Value>) {
-    let user_id_str = header_user(headers);
-    let user_id = Uuid::parse_str(&user_id_str).unwrap();
+    let user_id_str = match header_user(headers) {
+        Ok(uid) => uid,
+        Err(status) => return (status, Json(json!({ "message": "Non autorisé" }))),
+    };
+    let user_id = match Uuid::parse_str(&user_id_str) {
+        Ok(uid) => uid,
+        Err(_) => return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "message": "Token invalide" })),
+        ),
+    };
 
     let res = sqlx::query_as::<_, Survey>("SELECT * FROM surveys WHERE creator_id = ?")
         .bind(user_id.as_bytes().as_slice())

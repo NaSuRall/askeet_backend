@@ -18,7 +18,7 @@ use crate::header::header_user;
 
 pub async fn liste_survey(State(state): State<AppState>,headers: HeaderMap,) -> Result<(StatusCode, Json<Value>), StatusCode> {
 
-    let user_id = header_user(headers);
+    let user_id = header_user(headers)?;
     let payload = AlgoRequest {
         user_id,
         limit: 20,
