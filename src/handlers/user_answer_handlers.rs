@@ -1,0 +1,36 @@
+use axum::{Json, extract::{Path, State}, http::HeaderMap};
+use reqwest::StatusCode;
+use serde_json::{Value, json};
+use uuid::Uuid;
+use crate::{config::AppState, header::header_user, models::survey::SurveyAnswerUser};
+
+pub async fn create_answer_user(
+      State(state): State<AppState>,
+      Path(survey_id): Path<Uuid>,
+      headers: HeaderMap,
+      Json(body): Json<SurveyAnswerUser>
+) -> ( StatusCode, Json<Value>) {
+
+    let user_id_str = header_user(headers);
+    let user_id = Uuid::parse_str(&user_id_str).unwrap();
+
+    let user_answer_id = Uuid::new_v4();
+    let res = sqlx::query("INSERT INTO user_answer (id, survey_answer_id, user_id, survey_id ) VALUES ( ?, ?, ?, ?)")
+        .bind(user_answer_id.as_bytes().as_slice())
+        .bind(&body.survey_answer_id)
+        .bind(user_id.as_bytes().as_slice())
+        .bind(survey_id.as_bytes().as_slice())
+        .execute(&state.db)
+        .await;
+
+    match res {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(json!({ "message": "ok" })),
+        ),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "err": e.to_string() })),
+        ),
+    }
+}
