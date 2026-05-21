@@ -35,5 +35,5 @@ pub struct CreateSurvey {
 
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct SurveyAnswerUser {
-    pub survey_answer_id: Uuid
+    pub answer_id: Uuid
 }
