@@ -1,6 +1,7 @@
 use crate::config::AppState;
 use crate::handlers::algo_handlers::call_algo_service;
 use crate::models::AlgoRequest;
+use crate::models::FeedQuery;
 use crate::models::Answer;
 use crate::models::Author;
 use crate::models::SurveyOption;
@@ -16,13 +17,23 @@ use crate::models::Survey;
 use crate::header::header_user;
 
 
-pub async fn liste_survey(State(state): State<AppState>,headers: HeaderMap,) -> Result<(StatusCode, Json<Value>), StatusCode> {
+pub async fn liste_survey(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: Option<Json<FeedQuery>>,
+) -> Result<(StatusCode, Json<Value>), StatusCode> {
 
     let user_id = header_user(headers)?;
+
+    // Corps optionnel : si le front n'envoie rien, on retombe sur les valeurs
+    // par défaut (seen_ids vide, limit 20).
+    let query = body.map(|Json(q)| q).unwrap_or_default();
+
     let payload = AlgoRequest {
         user_id,
-        limit: 20,
-        seen_ids: vec![],
+        // L'algo (FeedRequest) impose 1 <= limit <= 50.
+        limit: query.limit.clamp(1, 50),
+        seen_ids: query.seen_ids,
     };
 
     let algo_response = call_algo_service(&state, &payload)

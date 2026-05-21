@@ -21,3 +21,4 @@ pub use survey::SurveyOption;
 
 pub use algo::AlgoRequest;
 pub use algo::AlgoResponse;
+pub use algo::FeedQuery;
