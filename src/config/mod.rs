@@ -1,12 +1,14 @@
+use crate::routes;
 use dotenvy::dotenv;
+use http::{header, HeaderValue, Method};
 use reqwest::Client;
 use sqlx::mysql::MySqlPoolOptions;
 use std::env;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
 use tower_governor::key_extractor::SmartIpKeyExtractor;
-use crate::routes;
+use tower_governor::{governor::GovernorConfigBuilder, GovernorLayer};
+use tower_http::cors::CorsLayer;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -30,21 +32,44 @@ pub async fn main() {
 
     let http_client = Client::builder()
         .timeout(std::time::Duration::from_secs(10))
-        .build().expect("stop it");
+        .build()
+        .expect("stop it");
 
     // URL de base du service algo (Python). Configurable via env :
     // en prod (réseau Docker askeet-net) -> http://algo-askeet:8000
     // défaut local -> http://127.0.0.1:8000
-    let algo_base_url = env::var("ALGO_BASE_URL")
-        .unwrap_or_else(|_| "http://127.0.0.1:8000".to_string());
+    let algo_base_url =
+        env::var("ALGO_BASE_URL").unwrap_or_else(|_| "http://127.0.0.1:8000".to_string());
 
     // Créer le state global
-    let state = AppState { db, http_client, algo_base_url };
+    let state = AppState {
+        db,
+        http_client,
+        algo_base_url,
+    };
 
     // Charger les variables serveur
     let address = env::var("SERVER_ADDRESS").unwrap();
     let port = env::var("SERVER_PORT").unwrap();
     let server_addr = format!("{}:{}", address, port);
+
+    // CORS
+
+    let allowed_origin =
+        env::var("FRONTEND_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
+
+    let cors = CorsLayer::new()
+        .allow_origin(allowed_origin.parse::<HeaderValue>().unwrap())
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
+        .allow_credentials(true);
+    // FIN CORS
 
     // Configuration du rate limiter : 5 req/s par IP, burst de 10
     let governor_conf = Arc::new(
@@ -69,8 +94,10 @@ pub async fn main() {
     // Construire le routeur avec le state + le layer
     let app = routes::create_router()
         .with_state(state)
-        .layer(GovernorLayer { config: governor_conf });
-
+        .layer(cors)
+        .layer(GovernorLayer {
+            config: governor_conf,
+        });
 
     let listener = tokio::net::TcpListener::bind(&server_addr).await.unwrap();
     println!("Server running on {}", server_addr);
