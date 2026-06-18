@@ -3,6 +3,7 @@ use dotenvy::dotenv;
 use http::{header, HeaderValue, Method};
 use reqwest::Client;
 use sqlx::mysql::MySqlPoolOptions;
+use tokio::sync::broadcast;
 use std::env;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -15,6 +16,7 @@ pub struct AppState {
     pub db: sqlx::Pool<sqlx::MySql>,
     pub http_client: Client,
     pub algo_base_url: String,
+    pub scroll_tx: broadcast::Sender<String>,
 }
 
 #[tokio::main]
@@ -41,11 +43,14 @@ pub async fn main() {
     let algo_base_url =
         env::var("ALGO_BASE_URL").unwrap_or_else(|_| "http://127.0.0.1:8000".to_string());
 
+    let (scroll_tx, _) = broadcast::channel::<String>(100);
+
     // Créer le state global
     let state = AppState {
         db,
         http_client,
         algo_base_url,
+        scroll_tx,
     };
 
     // Charger les variables serveur
