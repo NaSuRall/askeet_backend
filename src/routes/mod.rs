@@ -9,7 +9,7 @@ pub mod user;
 
 pub fn create_router() -> Router<AppState> {
     Router::new()
-        .route("/trigger-scroll", post(trigger_scroll))
+        .route("/api/trigger-scroll", post(trigger_scroll))
         .route("/ws", get(ws_scroll_handler))
         .nest(
             "/api",
