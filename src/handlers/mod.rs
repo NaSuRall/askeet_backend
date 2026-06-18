@@ -1,6 +1,7 @@
 pub mod algo_handlers;
 pub mod answer_handlers;
 pub mod category_handler;
+pub mod interact_handlers;
 pub mod login;
 pub mod register;
 pub mod survey_handler;
